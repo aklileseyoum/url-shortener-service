@@ -20,6 +20,7 @@ dependencies = [
     "greenlet (>=3.5.6,<4.0.0)",
     "prometheus-fastapi-instrumentator (>=8.1.0,<9.0.0)",
     "redis (>=8.2.0,<9.0.0)",
+    "celery (>=5.7.0,<6.0.0)",
 ]
 
 [tool.poetry]
@@ -47,6 +48,10 @@ entrypoint = "src.url_shortener_service.main:app"
 
 [tool.mypy]
 explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*"]
+ignore_missing_imports = true
 
 [tool.ruff.lint]
 ignore = ["B008"]

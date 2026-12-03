@@ -65,6 +65,22 @@ services:
       timeout: 3s
       retries: 10
 
+  worker:
+    build: .
+    container_name: url_shortener_worker
+    command: ["celery", "-A", "src.url_shortener_service.celery_app:celery_app", "worker", "--loglevel=info"]
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   pgdata:
   grafana_data:
