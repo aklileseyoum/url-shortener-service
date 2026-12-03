@@ -159,15 +159,28 @@ class UrlShortenerService:
         return url.id, url.original_url
 
     async def record_click(
-        self, url_id: int, db: AsyncSession, ip_address: str | None
+        self,
+        url_id: int,
+        db: AsyncSession,
+        ip_address: str | None,
+        user_agent: str | None,
+        referrer: str | None,
     ) -> None:
         location = (
             await get_location_from_ip(ip_address)
             if ip_address
             else {"country": None, "city": None}
         )
-        db.add(Click(url_id=url_id, country=location["country"], city=location["city"]))
-        # Atomic increment in SQL: concurrent clicks can't overwrite each other
+        db.add(
+            Click(
+                url_id=url_id,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                referrer=referrer,
+                country=location["country"],
+                city=location["city"],
+            )
+        )
         await db.execute(
             update(URL).where(URL.id == url_id).values(click_count=URL.click_count + 1)
         )

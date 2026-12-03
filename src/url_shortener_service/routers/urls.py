@@ -73,7 +73,9 @@ async def access_url(
     url_id, original_url = resolved
 
     ip_address = request.client.host if request.client else None
-    await service.record_click(url_id, db, ip_address)
+    user_agent = request.headers.get("user-agent")
+    referrer = request.headers.get("referer")
+    await service.record_click(url_id, db, ip_address, user_agent, referrer)
     return RedirectResponse(url=original_url)
 
 
