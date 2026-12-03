@@ -27,10 +27,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   prometheus:
@@ -52,6 +55,15 @@ services:
       - grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
+
+  redis:
+    image: redis:7
+    container_name: url_shortener_redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   pgdata:

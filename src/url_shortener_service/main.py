@@ -1,8 +1,10 @@
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
+from redis.asyncio import Redis
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -11,8 +13,15 @@ from src.url_shortener_service.routers import health, tags, urls, users
 from src.url_shortener_service.settings import settings
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    yield
+    await app.state.redis.aclose()
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="URL Shortener")
+    app = FastAPI(title="URL Shortener", lifespan=lifespan)
     Instrumentator().instrument(app).expose(app)
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
