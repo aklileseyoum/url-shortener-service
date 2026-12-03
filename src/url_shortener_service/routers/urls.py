@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import HttpUrl
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.url_shortener_service.auth import CurrentUser
@@ -10,6 +11,7 @@ from src.url_shortener_service.queries import (
     clicks_over_time,
     count_active_urls_for_user,
 )
+from src.url_shortener_service.redis_client import get_redis
 from src.url_shortener_service.responses import SuccessResponse
 from src.url_shortener_service.services.url_services import (
     UrlShortenerService,
@@ -61,15 +63,18 @@ async def access_url(
     short_code: str,
     service: UrlShortenerService = Depends(get_url_service),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
-    ip_address = request.client.host if request.client else None
-    url = await service.record_click(short_code, db, ip_address)
-    if url is None:
+    resolved = await service.resolve_url(short_code, db, redis)
+    if resolved is None:
         raise HTTPException(
             status_code=404, detail="Short code or custom alias not found"
         )
+    url_id, original_url = resolved
 
-    return RedirectResponse(url=url)
+    ip_address = request.client.host if request.client else None
+    await service.record_click(url_id, db, ip_address)
+    return RedirectResponse(url=original_url)
 
 
 @router.put("/api/urls/{short_code}")

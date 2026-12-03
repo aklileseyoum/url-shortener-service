@@ -1,14 +1,20 @@
+import json
 import secrets
 import string
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 import httpx
-from sqlalchemy import select
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.url_shortener_service.models import URL, Click
+
+CACHE_TTL_SECONDS = 3600
 
 
 class UrlShortenerService:
@@ -111,29 +117,84 @@ class UrlShortenerService:
             raise ValueError("URL not found")
         return url
 
-    async def record_click(
-        self, short_code: str, db: AsyncSession, ip_address: str | None
-    ) -> str | None:
+    async def resolve_url(
+        self, short_code: str, db: AsyncSession, redis: Redis
+    ) -> tuple[int, str] | None:
+        key = f"url:{short_code}"
+
+        try:
+            cached = await redis.get(key)
+        except RedisError:
+            cached = None
+        if cached is not None:
+            data = json.loads(cached)
+            return data["id"], data["original_url"]
+
+        now = datetime.now(UTC).replace(tzinfo=None)
         url = (
             await db.execute(
                 select(URL).where(
-                    (URL.short_code == short_code) | (URL.custom_alias == short_code)
+                    (URL.short_code == short_code) | (URL.custom_alias == short_code),
+                    URL.is_active.is_(True),
+                    URL.expires_at.is_(None) | (URL.expires_at > now),
                 )
             )
         ).scalar_one_or_none()
         if url is None:
             return None
 
+        ttl = CACHE_TTL_SECONDS
+        if url.expires_at is not None:
+            ttl = min(ttl, int((url.expires_at - now).total_seconds()))
+        if ttl > 0:
+            try:
+                await redis.set(
+                    key,
+                    json.dumps({"id": url.id, "original_url": url.original_url}),
+                    ex=ttl,
+                )
+            except RedisError:
+                pass
+        return url.id, url.original_url
+
+    async def record_click(
+        self, url_id: int, db: AsyncSession, ip_address: str | None
+    ) -> None:
         location = (
             await get_location_from_ip(ip_address)
             if ip_address
             else {"country": None, "city": None}
         )
-        url.click_count += 1
-        click = Click(url_id=url.id, country=location["country"], city=location["city"])
-        db.add(click)
+        db.add(Click(url_id=url_id, country=location["country"], city=location["city"]))
+        # Atomic increment in SQL: concurrent clicks can't overwrite each other
+        await db.execute(
+            update(URL).where(URL.id == url_id).values(click_count=URL.click_count + 1)
+        )
         await db.commit()
-        return url.original_url
+
+    # async def record_click(
+    #     self, short_code: str, db: AsyncSession, ip_address: str | None
+    # ) -> str | None:
+    #     url = (
+    #         await db.execute(
+    #             select(URL).where(
+    #                 (URL.short_code == short_code) | (URL.custom_alias == short_code)
+    #             )
+    #         )
+    #     ).scalar_one_or_none()
+    #     if url is None:
+    #         return None
+
+    #     location = (
+    #         await get_location_from_ip(ip_address)
+    #         if ip_address
+    #         else {"country": None, "city": None}
+    #     )
+    #     url.click_count += 1
+    #     click = Click(url_id=url.id, country=location["country"], city=location["city"])
+    #     db.add(click)
+    #     await db.commit()
+    #     return url.original_url
 
 
 def generate_code():
