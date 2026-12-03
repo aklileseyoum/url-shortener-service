@@ -74,7 +74,7 @@ class UrlShortenerService:
         await db.refresh(url)
         return url
 
-    async def delete_url(self, user_id: int, short_code: str, db: AsyncSession) -> None:
+    async def delete_url(self, user_id: int, short_code: str, db: AsyncSession) -> URL:
         url = (
             await db.execute(
                 select(URL)
@@ -92,6 +92,7 @@ class UrlShortenerService:
 
         await db.delete(url)
         await db.commit()
+        return url
 
     async def list_my_urls(self, user_id: int, db: AsyncSession) -> Sequence[URL]:
         result = await db.execute(

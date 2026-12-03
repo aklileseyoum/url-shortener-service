@@ -11,7 +11,7 @@ from src.url_shortener_service.queries import (
     clicks_over_time,
     count_active_urls_for_user,
 )
-from src.url_shortener_service.redis_client import get_redis
+from src.url_shortener_service.redis_client import get_redis, invalidate_url_cache
 from src.url_shortener_service.responses import SuccessResponse
 from src.url_shortener_service.services.url_services import (
     UrlShortenerService,
@@ -84,6 +84,7 @@ async def update_url(
     new_original_url: str,
     service: UrlShortenerService = Depends(get_url_service),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     try:
         url = await service.update_url(
@@ -93,6 +94,9 @@ async def update_url(
         raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+    await invalidate_url_cache(redis, url.short_code, url.custom_alias)
+
     return SuccessResponse(
         status_code=200,
         message="URL updated",
@@ -110,13 +114,17 @@ async def delete_url(
     current_user: CurrentUser,
     service: UrlShortenerService = Depends(get_url_service),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     try:
-        await service.delete_url(current_user.id, short_code, db)
+        url = await service.delete_url(current_user.id, short_code, db)
     except PermissionError as e:
         raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+    await invalidate_url_cache(redis, url.short_code, url.custom_alias)
+
     return SuccessResponse(status_code=200, message="Deleted", data=None)
 
 
