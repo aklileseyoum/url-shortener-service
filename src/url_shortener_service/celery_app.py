@@ -1,4 +1,5 @@
 from celery import Celery
+from celery.schedules import crontab
 
 from src.url_shortener_service.settings import settings
 
@@ -7,3 +8,11 @@ celery_app = Celery(
     broker=settings.redis_url,
     include=["src.url_shortener_service.tasks"],
 )
+
+celery_app.conf.timezone = "UTC"
+celery_app.conf.beat_schedule = {
+    "deactivate-expired-urls-nightly": {
+        "task": "src.url_shortener_service.tasks.deactivate_expired_urls_task",
+        "schedule": crontab(hour=2, minute=0),
+    },
+}
