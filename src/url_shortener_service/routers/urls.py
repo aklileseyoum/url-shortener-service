@@ -17,6 +17,7 @@ from src.url_shortener_service.services.url_services import (
     UrlShortenerService,
     get_url_service,
 )
+from src.url_shortener_service.tasks import track_click_task
 
 router = APIRouter()
 
@@ -75,7 +76,7 @@ async def access_url(
     ip_address = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
     referrer = request.headers.get("referer")
-    await service.record_click(url_id, db, ip_address, user_agent, referrer)
+    track_click_task.delay(url_id, ip_address, user_agent, referrer)
     return RedirectResponse(url=original_url)
 
 
