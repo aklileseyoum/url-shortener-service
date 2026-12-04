@@ -186,30 +186,6 @@ class UrlShortenerService:
         )
         await db.commit()
 
-    # async def record_click(
-    #     self, short_code: str, db: AsyncSession, ip_address: str | None
-    # ) -> str | None:
-    #     url = (
-    #         await db.execute(
-    #             select(URL).where(
-    #                 (URL.short_code == short_code) | (URL.custom_alias == short_code)
-    #             )
-    #         )
-    #     ).scalar_one_or_none()
-    #     if url is None:
-    #         return None
-
-    #     location = (
-    #         await get_location_from_ip(ip_address)
-    #         if ip_address
-    #         else {"country": None, "city": None}
-    #     )
-    #     url.click_count += 1
-    #     click = Click(url_id=url.id, country=location["country"], city=location["city"])
-    #     db.add(click)
-    #     await db.commit()
-    #     return url.original_url
-
 
 def generate_code():
     alphabet = string.ascii_uppercase + string.ascii_lowercase + string.digits

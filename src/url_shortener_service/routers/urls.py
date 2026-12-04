@@ -79,7 +79,12 @@ async def access_url(
     ip_address = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
     referrer = request.headers.get("referer")
-    track_click_task.delay(url_id, ip_address, user_agent, referrer)
+
+    try:
+        track_click_task.delay(url_id, ip_address, user_agent, referrer)
+    except Exception:  # noqa: BLE001
+        logger.warning("could not enqueue click", extra={"url_id": url_id})
+
     return RedirectResponse(url=original_url)
 
 

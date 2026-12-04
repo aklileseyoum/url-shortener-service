@@ -9,6 +9,12 @@ celery_app = Celery(
     include=["src.url_shortener_service.tasks"],
 )
 
+celery_app.conf.task_publish_retry = False
+celery_app.conf.broker_transport_options = {
+    "socket_connect_timeout": 1,
+    "socket_timeout": 1,
+}
+
 celery_app.conf.timezone = "UTC"
 celery_app.conf.beat_schedule = {
     "deactivate-expired-urls-nightly": {

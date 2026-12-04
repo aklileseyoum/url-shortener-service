@@ -21,7 +21,12 @@ logger = logging.getLogger("url_shortener")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging()
-    app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    app.state.redis = Redis.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        socket_connect_timeout=1,
+        socket_timeout=1,
+    )
     yield
     await app.state.redis.aclose()
 
