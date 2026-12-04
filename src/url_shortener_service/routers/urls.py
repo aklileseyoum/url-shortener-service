@@ -1,6 +1,9 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import HttpUrl
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.url_shortener_service.auth import CurrentUser
@@ -10,13 +13,16 @@ from src.url_shortener_service.queries import (
     clicks_over_time,
     count_active_urls_for_user,
 )
+from src.url_shortener_service.redis_client import get_redis, invalidate_url_cache
 from src.url_shortener_service.responses import SuccessResponse
 from src.url_shortener_service.services.url_services import (
     UrlShortenerService,
     get_url_service,
 )
+from src.url_shortener_service.tasks import track_click_task
 
 router = APIRouter()
+logger = logging.getLogger("url_shortener.security")
 
 
 @router.post("/api/urls", status_code=201)
@@ -61,15 +67,20 @@ async def access_url(
     short_code: str,
     service: UrlShortenerService = Depends(get_url_service),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
-    ip_address = request.client.host if request.client else None
-    url = await service.record_click(short_code, db, ip_address)
-    if url is None:
+    resolved = await service.resolve_url(short_code, db, redis)
+    if resolved is None:
         raise HTTPException(
             status_code=404, detail="Short code or custom alias not found"
         )
+    url_id, original_url = resolved
 
-    return RedirectResponse(url=url)
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    referrer = request.headers.get("referer")
+    track_click_task.delay(url_id, ip_address, user_agent, referrer)
+    return RedirectResponse(url=original_url)
 
 
 @router.put("/api/urls/{short_code}")
@@ -79,15 +90,23 @@ async def update_url(
     new_original_url: str,
     service: UrlShortenerService = Depends(get_url_service),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     try:
         url = await service.update_url(
             current_user.id, short_code, new_original_url, db
         )
     except PermissionError as e:
+        logger.warning(
+            "permission denied",
+            extra={"user_id": current_user.id, "short_code": short_code},
+        )
         raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+    await invalidate_url_cache(redis, url.short_code, url.custom_alias)
+
     return SuccessResponse(
         status_code=200,
         message="URL updated",
@@ -105,13 +124,21 @@ async def delete_url(
     current_user: CurrentUser,
     service: UrlShortenerService = Depends(get_url_service),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     try:
-        await service.delete_url(current_user.id, short_code, db)
+        url = await service.delete_url(current_user.id, short_code, db)
     except PermissionError as e:
+        logger.warning(
+            "permission denied",
+            extra={"user_id": current_user.id, "short_code": short_code},
+        )
         raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+    await invalidate_url_cache(redis, url.short_code, url.custom_alias)
+
     return SuccessResponse(status_code=200, message="Deleted", data=None)
 
 

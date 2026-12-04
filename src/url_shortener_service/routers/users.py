@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +17,7 @@ from src.url_shortener_service.services.user_services import (
 )
 
 router = APIRouter()
+logger = logging.getLogger("url_shortener.security")
 
 
 @router.post("/api/register", status_code=201)
@@ -49,6 +52,7 @@ async def login(
             data.email, data.password, db
         )
     except ValueError as e:
+        logger.warning("login failed", extra={"email": data.email})
         raise HTTPException(status_code=401, detail=str(e))
     return {
         "access_token": access_token,
