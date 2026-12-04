@@ -3043,6 +3043,18 @@ files = [
 cli = ["click (>=5.0)"]
 
 [[package]]
+name = "python-json-logger"
+version = "4.2.0"
+description = "JSON Log Formatter for the Python Logging Package"
+optional = false
+python-versions = ">=3.10"
+groups = ["main"]
+files = [
+    {file = "python_json_logger-4.2.0-py3-none-any.whl", hash = "sha256:158a52126fcd6869e09574d2b66272666f3dc8f468c62637ef9a1fa883719cb9"},
+    {file = "python_json_logger-4.2.0.tar.gz", hash = "sha256:e371ebe22ec01e289850102091a2b1f6fc9e655c7f1f5f29073936756c290afa"},
+]
+
+[[package]]
 name = "python-multipart"
 version = "0.0.33"
 description = "A streaming multipart parser for Python"
@@ -4403,4 +4415,4 @@ dev = ["pytest", "setuptools"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14,<4.0"
-content-hash = "035bc69be4fd6bb89dcca66e77f7aa36b1180d36daa909e7a51630b043c87d48"
+content-hash = "40c7cd86872b7dd2007866913cb3f532e9a2462a393305ceaca80ea075bc14da"

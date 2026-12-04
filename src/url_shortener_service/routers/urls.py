@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import HttpUrl
@@ -20,6 +22,7 @@ from src.url_shortener_service.services.url_services import (
 from src.url_shortener_service.tasks import track_click_task
 
 router = APIRouter()
+logger = logging.getLogger("url_shortener.security")
 
 
 @router.post("/api/urls", status_code=201)
@@ -94,6 +97,10 @@ async def update_url(
             current_user.id, short_code, new_original_url, db
         )
     except PermissionError as e:
+        logger.warning(
+            "permission denied",
+            extra={"user_id": current_user.id, "short_code": short_code},
+        )
         raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
@@ -122,6 +129,10 @@ async def delete_url(
     try:
         url = await service.delete_url(current_user.id, short_code, db)
     except PermissionError as e:
+        logger.warning(
+            "permission denied",
+            extra={"user_id": current_user.id, "short_code": short_code},
+        )
         raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
