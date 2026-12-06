@@ -19,6 +19,10 @@ worker_engine = create_async_engine(DATABASE_URL, poolclass=NullPool)
 WorkerSession = async_sessionmaker(worker_engine, expire_on_commit=False)
 
 
+class PreviewTemporaryError(Exception):
+    """Failure that might succeed if we try again later."""
+
+
 async def _track_click(
     url_id: int, ip_address: str | None, user_agent: str | None, referrer: str | None
 ) -> None:
@@ -67,15 +71,21 @@ async def _fetch_preview(url_id: int) -> None:
             logger.warning("URL %s not found, skipping preview", url_id)
             return
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            response = await client.post(
-                f"{settings.preview_service_url}/preview",
-                json={"url": url.original_url},
-            )
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(
+                    f"{settings.preview_service_url}/preview",
+                    json={"url": url.original_url},
+                )
+        except (httpx.TimeoutException, httpx.ConnectError) as e:
+            raise PreviewTemporaryError(f"Preview service unreachable: {e}") from e
 
         if response.status_code == 400:
             logger.info("Preview rejected for url_id=%s: %s", url_id, response.text)
             return
+
+        if response.status_code >= 500:
+            raise PreviewTemporaryError(f"Preview failed with {response.status_code}")
 
         response.raise_for_status()
         data = response.json()
@@ -86,7 +96,13 @@ async def _fetch_preview(url_id: int) -> None:
         await db.commit()
 
 
-@celery_app.task
+@celery_app.task(
+    autoretry_for=(PreviewTemporaryError,),
+    retry_backoff=True,
+    retry_backoff_max=60,
+    retry_jitter=True,
+    max_retries=3,
+)
 def fetch_preview_task(url_id: int) -> None:
     asyncio.run(_fetch_preview(url_id))
     logger.info("Fetched preview for url_id=%s", url_id)
