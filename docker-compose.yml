@@ -27,7 +27,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://redis:6379/
+      PREVIEW_SERVICE_URL: http://preview:8001  
     ports:
       - "8000:8000"
     depends_on:
@@ -75,6 +76,7 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       REDIS_URL: redis://redis:6379/0
+      PREVIEW_SERVICE_URL: http://preview:8001  
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,6 +98,15 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  preview:
+    build: ./preview_service
+    container_name: url_shortener_preview
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
 
 volumes:

@@ -4,6 +4,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from redis.asyncio import Redis
@@ -12,7 +13,7 @@ from slowapi.errors import RateLimitExceeded
 
 from src.url_shortener_service.logging_config import request_id_var, setup_logging
 from src.url_shortener_service.rate_limit import limiter
-from src.url_shortener_service.routers import health, tags, urls, users
+from src.url_shortener_service.routers import health, redirect, tags, urls, users
 from src.url_shortener_service.settings import settings
 
 logger = logging.getLogger("url_shortener")
@@ -33,6 +34,15 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="URL Shortener", lifespan=lifespan)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
     Instrumentator().instrument(app).expose(app)
     app.state.limiter = limiter
 
@@ -49,9 +59,10 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, rate_limit_handler)  # type: ignore[arg-type]
 
     app.include_router(health.router, tags=["health"])
-    app.include_router(urls.router, tags=["urls"])
-    app.include_router(users.router, tags=["users"])
-    app.include_router(tags.router, tags=["tags"])
+    app.include_router(urls.router, prefix="/api/v1", tags=["urls"])
+    app.include_router(users.router, prefix="/api/v1", tags=["users"])
+    app.include_router(tags.router, prefix="/api/v1", tags=["tags"])
+    app.include_router(redirect.router, tags=["redirect"])
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):

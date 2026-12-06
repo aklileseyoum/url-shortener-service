@@ -20,7 +20,7 @@ router = APIRouter()
 logger = logging.getLogger("url_shortener.security")
 
 
-@router.post("/api/register", status_code=201)
+@router.post("/auth/register", status_code=201)
 async def register_user(
     data: RegisterRequest,
     user_service: UserService = Depends(get_user_service),
@@ -37,7 +37,7 @@ async def register_user(
     )
 
 
-@router.post("/api/login")
+@router.post("/auth/login")
 @limiter.limit("3/minute")
 async def login(
     request: Request,
@@ -61,7 +61,7 @@ async def login(
     }
 
 
-@router.post("/api/refresh")
+@router.post("/auth/refresh")
 async def refresh(
     data: RefreshRequest,
     user_service: UserService = Depends(get_user_service),
