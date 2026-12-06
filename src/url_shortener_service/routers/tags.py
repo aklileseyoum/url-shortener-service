@@ -11,7 +11,7 @@ from src.url_shortener_service.services.tag_services import (
 router = APIRouter()
 
 
-@router.post("/api/tags", status_code=201)
+@router.post("/tags", status_code=201)
 async def create_tag(
     name: str,
     service: TagService = Depends(get_tag_service),
@@ -28,7 +28,7 @@ async def create_tag(
     )
 
 
-@router.post("/api/urls/{short_code}/tags")
+@router.post("/urls/{short_code}/tags")
 async def attach_tag(
     short_code: str,
     current_user: CurrentUser,
