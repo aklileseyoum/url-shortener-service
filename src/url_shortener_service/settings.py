@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     secret_key: str
     redis_url: str = "redis://localhost:6379/0"
     preview_service_url: str = "http://localhost:8001"
+    cors_origins: list[str] = ["http://localhost:5173"]
 
 
 settings = Settings()  # type: ignore[call-arg]
