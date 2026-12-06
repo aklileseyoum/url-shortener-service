@@ -166,6 +166,9 @@ async def list_my_urls(
                 "custom_alias": u.custom_alias,
                 "original_url": u.original_url,
                 "tags": [t.name for t in u.tags],
+                "title": u.title,
+                "description": u.description,
+                "favicon": u.favicon,
             }
             for u in urls
         ],
@@ -192,6 +195,9 @@ async def get_url_details(
             "custom_alias": url.custom_alias,
             "click_count": url.click_count,
             "tags": [t.name for t in url.tags],
+            "title": url.title,
+            "description": url.description,
+            "favicon": url.favicon,
         },
     )
 
