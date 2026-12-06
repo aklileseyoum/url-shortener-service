@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     postgres_db: str
     secret_key: str
     redis_url: str = "redis://localhost:6379/0"
+    preview_service_url: str = "http://localhost:8001"
 
 
 settings = Settings()  # type: ignore[call-arg]
