@@ -19,7 +19,7 @@ from src.url_shortener_service.services.url_services import (
     UrlShortenerService,
     get_url_service,
 )
-from src.url_shortener_service.tasks import track_click_task
+from src.url_shortener_service.tasks import fetch_preview_task, track_click_task
 
 router = APIRouter()
 logger = logging.getLogger("url_shortener.security")
@@ -50,6 +50,12 @@ async def shorten_url(
         new_url = await service.save_to_db(current_user.id, str(url), db, custom_alias)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    try:
+        fetch_preview_task.delay(new_url.id)
+    except Exception:  # noqa: BLE001
+        logger.warning("could not enqueue preview fetch", extra={"url_id": new_url.id})
+
     return SuccessResponse(
         status_code=201,
         message="It was successful",
