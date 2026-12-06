@@ -40,7 +40,6 @@ LOGGING_CONFIG: dict[str, Any] = {
     "root": {"level": "INFO", "handlers": ["console"]},
     "loggers": {
         "uvicorn": {"handlers": ["console"], "level": "INFO", "propagate": False},
-        # our middleware already logs every request, so silence the duplicate
         "uvicorn.access": {"level": "WARNING"},
     },
 }

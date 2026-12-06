@@ -13,8 +13,6 @@ from src.url_shortener_service.services.url_services import UrlShortenerService
 
 logger = get_task_logger(__name__)
 
-# The worker's own engine. NullPool = no kept connections: each task opens
-# its own and closes it, because every asyncio.run() is a new event loop.
 worker_engine = create_async_engine(DATABASE_URL, poolclass=NullPool)
 WorkerSession = async_sessionmaker(worker_engine, expire_on_commit=False)
 
