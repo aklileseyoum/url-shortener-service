@@ -12,7 +12,7 @@ from slowapi.errors import RateLimitExceeded
 
 from src.url_shortener_service.logging_config import request_id_var, setup_logging
 from src.url_shortener_service.rate_limit import limiter
-from src.url_shortener_service.routers import health, tags, urls, users
+from src.url_shortener_service.routers import health, redirect, tags, urls, users
 from src.url_shortener_service.settings import settings
 
 logger = logging.getLogger("url_shortener")
@@ -49,9 +49,10 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, rate_limit_handler)  # type: ignore[arg-type]
 
     app.include_router(health.router, tags=["health"])
-    app.include_router(urls.router, tags=["urls"])
-    app.include_router(users.router, tags=["users"])
-    app.include_router(tags.router, tags=["tags"])
+    app.include_router(urls.router, prefix="/api/v1", tags=["urls"])
+    app.include_router(users.router, prefix="/api/v1", tags=["users"])
+    app.include_router(tags.router, prefix="/api/v1", tags=["tags"])
+    app.include_router(redirect.router, tags=["redirect"])
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):

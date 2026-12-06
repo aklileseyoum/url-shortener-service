@@ -1,7 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import HttpUrl
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,13 +18,13 @@ from src.url_shortener_service.services.url_services import (
     UrlShortenerService,
     get_url_service,
 )
-from src.url_shortener_service.tasks import fetch_preview_task, track_click_task
+from src.url_shortener_service.tasks import fetch_preview_task
 
 router = APIRouter()
 logger = logging.getLogger("url_shortener.security")
 
 
-@router.post("/api/urls", status_code=201)
+@router.post("/urls", status_code=201)
 async def shorten_url(
     current_user: CurrentUser,
     url: HttpUrl,
@@ -67,34 +66,7 @@ async def shorten_url(
     )
 
 
-@router.get("/{short_code}")
-async def access_url(
-    request: Request,
-    short_code: str,
-    service: UrlShortenerService = Depends(get_url_service),
-    db: AsyncSession = Depends(get_db),
-    redis: Redis = Depends(get_redis),
-):
-    resolved = await service.resolve_url(short_code, db, redis)
-    if resolved is None:
-        raise HTTPException(
-            status_code=404, detail="Short code or custom alias not found"
-        )
-    url_id, original_url = resolved
-
-    ip_address = request.client.host if request.client else None
-    user_agent = request.headers.get("user-agent")
-    referrer = request.headers.get("referer")
-
-    try:
-        track_click_task.delay(url_id, ip_address, user_agent, referrer)
-    except Exception:  # noqa: BLE001
-        logger.warning("could not enqueue click", extra={"url_id": url_id})
-
-    return RedirectResponse(url=original_url)
-
-
-@router.put("/api/urls/{short_code}")
+@router.put("/urls/{short_code}")
 async def update_url(
     short_code: str,
     current_user: CurrentUser,
@@ -129,7 +101,7 @@ async def update_url(
     )
 
 
-@router.delete("/api/urls/{short_code}")
+@router.delete("/urls/{short_code}")
 async def delete_url(
     short_code: str,
     current_user: CurrentUser,
@@ -153,7 +125,7 @@ async def delete_url(
     return SuccessResponse(status_code=200, message="Deleted", data=None)
 
 
-@router.get("/api/urls")
+@router.get("/urls")
 async def list_my_urls(
     current_user: CurrentUser,
     service: UrlShortenerService = Depends(get_url_service),
@@ -181,7 +153,7 @@ async def list_my_urls(
     )
 
 
-@router.get("/api/urls/{short_code}")
+@router.get("/urls/{short_code}")
 async def get_url_details(
     short_code: str,
     current_user: CurrentUser,
@@ -208,7 +180,7 @@ async def get_url_details(
     )
 
 
-@router.get("/api/v1/analytics/{short_code}")
+@router.get("/analytics/{short_code}")
 async def get_analytics(
     short_code: str, current_user: CurrentUser, db: AsyncSession = Depends(get_db)
 ):
